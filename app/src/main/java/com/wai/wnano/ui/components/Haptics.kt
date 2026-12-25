@@ -1,0 +1,50 @@
+package com.wai.wnano.ui.components
+
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+
+val LocalHapticsEnabled = staticCompositionLocalOf { true }
+
+@Composable
+fun Modifier.hapticTap(enabled: Boolean = true): Modifier {
+    if (!enabled || !LocalHapticsEnabled.current) return this
+    val view = LocalView.current
+    return pointerInput(view) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val slop = viewConfiguration.touchSlop
+            var moved = false
+            var canceled = false
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id }
+                if (change == null) {
+                    canceled = true
+                    break
+                }
+                if (!change.pressed) {
+                    if (!moved && !canceled && change.previousPressed) {
+                        view.performHapticFeedback(
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                HapticFeedbackConstants.CONFIRM
+                            } else {
+                                HapticFeedbackConstants.VIRTUAL_KEY
+                            }
+                        )
+                    }
+                    break
+                }
+                if ((change.position - down.position).getDistance() > slop) {
+                    moved = true
+                }
+            }
+        }
+    }
+}
